@@ -1,7 +1,7 @@
 """The palette comment in css/app.css claims WCAG AA. This checks it.
 
-Morandi colours are muted by design, and muting is one step away from being
-unreadable. The comment at the top of the stylesheet says every text and badge
+Stock system colours and translucent cards both look fine at a glance and can
+still read poorly. The comment at the top of the stylesheet says every text and badge
 colour clears 4.5:1 against both the page and the card background it can sit
 on, in both themes. That is a claim, so it gets a test: a palette tweak that
 looks nicer and reads worse fails here instead of shipping.
@@ -85,9 +85,9 @@ def test_text_colours_clear_aa(theme: str, bg_token: str, fg_token: str) -> None
 
 @pytest.mark.parametrize("theme", ["dark", "light"])
 def test_button_labels_clear_aa_on_their_fill(theme: str) -> None:
-    """The one pair where the background is the accent, not the page."""
+    """The one pair where the background is the button fill, not the page."""
     palette = DARK if theme == "dark" else LIGHT
-    for fill in ("accent", "accent-hover"):
+    for fill in ("accent-fill", "accent-fill-hover"):
         ratio = _contrast(_resolve(palette, "on-accent"), _resolve(palette, fill))
         assert ratio >= AA, f"{theme}: --on-accent on --{fill} is {ratio:.2f}:1"
     ratio = _contrast(_resolve(palette, "on-brand"), _resolve(palette, "brand-from"))
