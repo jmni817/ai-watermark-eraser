@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "unmark-web", "runtimeExecutable": "python", "runtimeArgs": ["serve_local.py"], "port": 8766 }
+  ]
+}
