@@ -40,11 +40,24 @@ AI로 만들거나 편집한 사진에는 "AI가 만들었음"을 알리는 메�
 [ivanusto/unmark-web](https://github.com/ivanusto/unmark-web)의 엔진은 그대로 쓰고, 한국 사용자와 모바일 환경에 맞춰 다음을 바꿨습니다.
 
 - **한국어 지원**: 화면 문구 230개를 번역했고, 한국어를 기본 언어로 설정했습니다. 원작의 다국어 키 일치 테스트를 통과합니다.
-- **모바일 우선 화면**: 가장 많이 쓰는 사진 탭을 첫 화면으로 옮겼습니다. 탭과 버튼은 엄지로 누르기 쉬운 크기(44~48px)로 키웠고, 375px 폭에서도 가로 스크롤이 생기지 않습니다. 한글이 어절 단위로 줄바꿈되도록 `word-break: keep-all`을 적용했습니다.
-- **한글 시스템 폰트**: Apple SD Gothic Neo, Noto Sans KR, 맑은 고딕 순으로 기기에 있는 폰트를 씁니다. 원작의 "외부 요청 없음" 원칙을 지키려고 웹폰트는 쓰지 않았습니다.
+- **모바일 우선 화면**: 가장 많이 쓰는 사진 탭을 첫 화면으로 옮겼습니다. 탭과 버튼은 엄지로 누르기 쉬운 크기(최소 44px)로 키웠고, 320px 폭에서도 가로 스크롤이 생기지 않습니다. 한글이 어절 단위로 줄바꿈되도록 `word-break: keep-all`을 적용했습니다.
+- **접근성 우선 디자인**: 저시력 사용자를 기준으로 화면을 다시 만들었습니다. 자세한 내용은 [접근성](#접근성)에 있습니다.
 - **사진에 바로 저장**: Web Share API로 공유 시트를 열어 갤러리에 저장할 수 있게 했습니다. 다운로드 폴더를 거치지 않아도 됩니다.
 - **색상 프로파일 유지 옵션**: 아이폰의 Display P3 사진은 ICC 프로파일을 지우면 색이 바랩니다. AI 표시가 없는 ICC 프로파일은 남기는 옵션을 추가하고 기본으로 켰습니다. 엔진의 기본 동작은 바꾸지 않아서 원작과의 동일성(parity) 테스트는 그대로 통과합니다.
 - **Windows 로컬 서버 수정**: Windows 레지스트리가 `.js`를 `text/plain`으로 등록해 둔 환경에서 스크립트가 실행되지 않던 문제를 `serve_local.py`에서 고쳤습니다.
+
+## 접근성
+
+저시력 사용자가 설정을 따로 바꾸지 않아도 쓸 수 있는 것을 기본으로 합니다.
+
+- **항상 고대비**: 밝은 화면과 어두운 화면 모두 글자 대비가 7:1 이상(WCAG AAA)이고, 버튼과 입력창의 테두리도 4.5:1 이상입니다.
+- **색 없이 구분**: 상태와 종류는 글자, 아이콘 모양, 테두리 모양(실선·파선·점선·이중선), 채움, 밑줄로 나타냅니다. 흑백으로 봐도 똑같이 쓸 수 있습니다.
+- **Atkinson Hyperlegible 글꼴**: 비슷한 글자를 헷갈리지 않게 만든 글꼴입니다. 외부 요청이 없도록 이 사이트에서 직접 제공합니다. 한글은 이 글꼴에 없어서 기기의 글꼴(Apple SD Gothic Neo, Noto Sans KR, 맑은 고딕)로 표시됩니다.
+- **큰 글자와 확대**: 가장 작은 글자가 16px이고 브라우저의 글자 크기 설정을 따릅니다. 화면 폭이 좁아지거나 확대하면 검사 결과 표가 세로 목록으로 바뀝니다.
+- **키보드와 스크린리더**: 모든 기능을 키보드로 쓸 수 있고, 현재 위치가 굵은 이중 테두리로 보입니다. 처리 결과와 오류는 스크린리더로 읽어 줍니다.
+- **충분한 시간**: 알림은 10초 동안 보이고, 경고는 직접 닫을 때까지 남습니다.
+
+대비, 글자 크기, 포커스 표시 같은 규칙은 `tests/test_theme_contrast.py`와 `tests/test_accessibility.py`가 검사합니다.
 
 ## 구조
 
@@ -52,7 +65,8 @@ AI로 만들거나 편집한 사진에는 "AI가 만들었음"을 알리는 메�
 
 ```
 index.html            화면
-css/app.css           스타일 (끝부분에 한국어·모바일 레이어)
+css/app.css           스타일 (고대비 색, 모바일 레이아웃)
+fonts/                Atkinson Hyperlegible 글꼴과 라이선스
 js/i18n.js            다국어 문구 (ko, en, zh-Hant, zh-Hans)
 js/app.js             화면 동작, 저장/공유
 js/engine.js          Web Worker 실행
@@ -62,7 +76,7 @@ js/image_meta.js      사진 메타데이터 제거 (원작 Python 코드의 JS 
 js/layer_a.js         보이지 않는 유니코드 제거
 js/av_meta.js         동영상·음성 메타데이터 제거
 serve_local.py        로컬 개발용 서버
-tests/                원작과의 동일성 테스트, 다국어 키 테스트
+tests/                원작과의 동일성, 다국어 키, 접근성 테스트
 ```
 
 사진은 `File` 객체를 바이트 배열로 읽어 컨테이너 구조(JPEG 세그먼트, PNG 청크, RIFF 청크, ISOBMFF 박스)를 따라가며 메타데이터 블록만 잘라냅니다. 캔버스로 다시 그리지 않으므로 픽셀 데이터는 원본과 같습니다.
@@ -93,4 +107,5 @@ WATERMARKS_UPSTREAM_DIR="$PWD/upstream" pytest tests/ -q
 이 프로젝트는 [ivanusto/unmark-web](https://github.com/ivanusto/unmark-web)(MIT)을 기반으로 하며, 그 엔진은 [guillaumemeyer/watermarks-remover](https://github.com/guillaumemeyer/watermarks-remover)(MIT)의 규칙을 JavaScript로 옮긴 것입니다. 두 프로젝트와 공식적인 관계는 없습니다.
 
 - 라이선스: [MIT](LICENSE). 원작자의 저작권 표시는 [LICENSE](LICENSE)와 [NOTICE](NOTICE)에 그대로 남겨 두었습니다.
+- 글꼴: [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/), Braille Institute of America ([SIL Open Font License 1.1](fonts/OFL.txt))
 - 원작 README(영문, 기능과 엔진에 대한 자세한 설명): [README.upstream.md](README.upstream.md) · [繁體中文](README.upstream.zh-TW.md)

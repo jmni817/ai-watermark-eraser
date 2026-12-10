@@ -40,11 +40,24 @@ Photos made or edited with AI carry metadata that says so: C2PA Content Credenti
 The engine from [ivanusto/unmark-web](https://github.com/ivanusto/unmark-web) is used as is. The following was changed for Korean users and mobile use:
 
 - **Korean language**: all 230 interface strings are translated, and Korean is the default language. The upstream test that every locale has the same keys still passes.
-- **Mobile-first layout**: the Photos tab, the one used most, is now the first screen. Tabs and buttons are sized for thumbs (44 to 48px), and there is no horizontal scrolling even at 375px wide. Korean text wraps at word boundaries with `word-break: keep-all`.
-- **Korean system fonts**: Apple SD Gothic Neo, then Noto Sans KR, then Malgun Gothic, whichever the device has. No web fonts, to keep upstream's "no third-party requests" rule.
+- **Mobile-first layout**: the Photos tab, the one used most, is now the first screen. Tabs and buttons are sized for thumbs (at least 44px), and there is no horizontal scrolling even at 320px wide. Korean text wraps at word boundaries with `word-break: keep-all`.
+- **Accessibility-first design**: the interface was rebuilt around low-vision use. See [Accessibility](#accessibility).
 - **Save straight to Photos**: the Web Share API opens the share sheet so a cleaned photo can go straight to the gallery without passing through the Downloads folder.
 - **Keep colour profile option**: iPhone Display P3 photos lose colour when their ICC profile is removed. A new option, on by default, keeps ICC profiles that carry no AI marker. The engine's default behaviour is unchanged, so the parity tests against upstream still pass.
 - **Windows local server fix**: on Windows machines whose registry maps `.js` to `text/plain`, the scripts would not run. Fixed in `serve_local.py`.
+
+## Accessibility
+
+The default screen is meant to work for low-vision users without changing any setting.
+
+- **Always high contrast**: text is at least 7:1 (WCAG AAA) in both the light and dark screens, and the borders of buttons and fields are at least 4.5:1.
+- **No reliance on colour**: states and types are shown with words, icon shape, border style (solid, dashed, dotted, double), fill and underline. The page works the same in greyscale.
+- **Atkinson Hyperlegible**: a typeface designed to keep similar letters apart. It is served from this site, so there are still no third-party requests. It has no Hangul, so Korean uses the device's font (Apple SD Gothic Neo, Noto Sans KR or Malgun Gothic).
+- **Large type and zoom**: the smallest text is 16px and follows the browser's font-size setting. On narrow or zoomed screens the Inspector tables turn into vertical lists.
+- **Keyboard and screen reader**: everything works from the keyboard, with a thick double ring around the current control. Results and errors are announced to screen readers.
+- **Enough time**: messages stay for 10 seconds, and warnings stay until closed.
+
+`tests/test_theme_contrast.py` and `tests/test_accessibility.py` check rules such as contrast, type size and focus rings.
 
 ## Structure
 
@@ -52,7 +65,8 @@ A static website with no build step (HTML, CSS and plain JavaScript).
 
 ```
 index.html            page
-css/app.css           styles (Korean & mobile layer at the end)
+css/app.css           styles (high-contrast colours, mobile layout)
+fonts/                Atkinson Hyperlegible and its licence
 js/i18n.js            interface strings (ko, en, zh-Hant, zh-Hans)
 js/app.js             page behaviour, save/share
 js/engine.js          starts the Web Worker
@@ -62,7 +76,7 @@ js/image_meta.js      photo metadata removal (JS port of upstream's Python)
 js/layer_a.js         invisible Unicode removal
 js/av_meta.js         video and audio metadata removal
 serve_local.py        local development server
-tests/                parity tests against upstream, locale key tests
+tests/                upstream parity, locale key and accessibility tests
 ```
 
 A photo is read from its `File` object into a byte array, and the tool walks the container structure (JPEG segments, PNG chunks, RIFF chunks, ISOBMFF boxes), cutting out only the metadata blocks. Nothing is redrawn on a canvas, so the pixel data is identical to the original.
@@ -93,4 +107,5 @@ WATERMARKS_UPSTREAM_DIR="$PWD/upstream" pytest tests/ -q
 This project is based on [ivanusto/unmark-web](https://github.com/ivanusto/unmark-web) (MIT), whose engine ports the rules of [guillaumemeyer/watermarks-remover](https://github.com/guillaumemeyer/watermarks-remover) (MIT) to JavaScript. It is not affiliated with either project.
 
 - License: [MIT](LICENSE). The original authors' copyright notices are kept in [LICENSE](LICENSE) and [NOTICE](NOTICE).
+- Typeface: [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/), Braille Institute of America ([SIL Open Font License 1.1](fonts/OFL.txt))
 - Upstream README (detailed description of the features and engine): [README.upstream.md](README.upstream.md) · [繁體中文](README.upstream.zh-TW.md)
