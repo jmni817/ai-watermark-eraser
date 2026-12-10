@@ -53,12 +53,16 @@
   }
   const EMPTY = new Uint8Array(0);
 
+  /* Upstream also lists ogg, opus and aac, which it only passes through: it has
+   * no reader for their tags. The page does not offer a format it cannot clean,
+   * so they are left out here and recognised only by their bytes. */
   const AV_EXTS = ["mp4", "mov", "m4a", "m4v", "wav", "mp3", "flac"];
+  const PASS_THROUGH = new Set(["ogg", "aac"]);
   const C2PA_STRONG = new Set(["c2pa", "contentcredentials", "jumb", "contentauth"]);
   const classifyC2pa = (hits) => hits.some((h) => C2PA_STRONG.has(h.toLowerCase()));
   const hints = (u8) => IM.containsAny(u8, IM.AI_META_HINTS);
 
-  /** Sniff MP4/MOV/M4A/M4V (ISOBMFF), WAV, MP3 or FLAC from magic bytes. */
+  /** Sniff MP4/MOV/M4A/M4V (ISOBMFF), WAV, MP3, FLAC, OGG or AAC from magic bytes. */
   function detectAvFormat(u8) {
     if (u8.length >= 12 && latin1(u8.subarray(4, 8)) === "ftyp") return "mp4";
     if (u8.length >= 12 && latin1(u8.subarray(0, 4)) === "RIFF" && latin1(u8.subarray(8, 12)) === "WAVE") return "wav";
@@ -68,7 +72,9 @@
       if (parsed !== null && latin1(u8.subarray(parsed.total, parsed.total + 4)) === "fLaC") return "flac";
       return "mp3";
     }
+    if (u8.length >= 2 && u8[0] === 0xff && (u8[1] & 0xf6) === 0xf0) return "aac"; // ADTS: FF F0, F1, F8, F9
     if (u8.length >= 2 && u8[0] === 0xff && (u8[1] & 0xe0) === 0xe0) return "mp3"; // MPEG sync, no ID3v2
+    if (latin1(u8.subarray(0, 4)) === "OggS") return "ogg";
     return "unknown";
   }
 
@@ -528,6 +534,7 @@
         : concat([region.replacement, u8.subarray(region.total)]);
       return { format: fmt, data, actions: region.actions, inspectionIncomplete: false };
     }
+    if (PASS_THROUGH.has(fmt)) return { format: fmt, data: u8, actions: [], inspectionIncomplete: false };
     throw new Error(`unsupported audio/video format for cleaning: ${fmt}`);
   }
 
@@ -843,6 +850,7 @@
     else if (fmt === "wav") r = await cleanWavFile(file, { stripAllMetadata });
     else if (fmt === "mp3") r = await cleanMp3File(file, { stripAllMetadata });
     else if (fmt === "flac") r = await cleanTagFile(file, stripFlacRegion, { stripAllMetadata });
+    else if (PASS_THROUGH.has(fmt)) r = { parts: [file], actions: [] };
     else throw new Error(`unsupported audio/video format for cleaning: ${fmt}`);
     return {
       format: fmt,

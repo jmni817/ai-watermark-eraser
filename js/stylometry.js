@@ -90,8 +90,12 @@
   const { compilePy, pyStrip, pySplitlines, translatePyPattern, RE_ALL_SPACE } = PyRe;
 
   const RE_WORDS = compilePy("\\b[\\w'-]+\\b", false);
-  // re.split(r"(?<=[.!?])\s+|\n+", ...)
-  const RE_CHUNK_SPLIT = compilePy("(?<=[.!?])\\s+|\\n+", false);
+  /* Candidate gaps only: a run of newlines always splits, whitespace after
+   * punctuation splits when startsSentence() accepts what follows. */
+  const RE_SENTENCE_SPLIT = compilePy("(?<=[.!?])\\s+|\\n+", false);
+  // str.isupper() on one character is the Unicode Uppercase property.
+  const RE_SENTENCE_START = /^[\p{Uppercase}0-9"'([]/u;
+  const RE_HANGUL_START = /^\p{Script=Hangul}/u;
 
   const MARKERS = AI_PHRASE_PATTERNS.map(([pattern, label, weight]) => ({
     pattern, label, weight, regex: compilePy(pattern, true),
@@ -159,7 +163,16 @@
 
   // ---- upstream functions ----------------------------------------------
 
-  function extractSentences(text) {
+  /* Korean has no capital letters, so upstream's rule ("split only before a
+   * capital, a digit, a quote or a bracket") fuses a whole Korean paragraph
+   * into one sentence and leaves burstiness unmeasurable. hangulSentences also
+   * splits before Hangul. It is off by default, which keeps this function equal
+   * to upstream; js/engine_ops.js turns it on for the page. */
+  function startsSentence(rest, hangulSentences) {
+    return rest === "" || RE_SENTENCE_START.test(rest) || (hangulSentences && RE_HANGUL_START.test(rest));
+  }
+
+  function extractSentences(text, { hangulSentences = false } = {}) {
     const cleanLines = [];
     let inCodeBlock = false;
     for (const line of pySplitlines(text)) {
@@ -173,7 +186,22 @@
     }
     const rawText = cleanLines.join("\n");
     if (RE_ALL_SPACE.test(rawText)) return [];
-    const chunks = rawText.split(RE_CHUNK_SPLIT);
+    const chunks = [];
+    let last = 0;
+    for (const m of rawText.matchAll(RE_SENTENCE_SPLIT)) {
+      const end = m.index + m[0].length;
+      // "e.g." and "i.e." end in a period, so the capital after one is usually
+      // a proper noun rather than a new sentence.
+      const prev = rawText.slice(Math.max(0, m.index - 4), m.index).toLowerCase();
+      // Two UTF-16 units hold any one code point, which is all that is looked at.
+      const next = rawText.slice(end, end + 2);
+      if (m[0].includes("\n")
+          || (startsSentence(next, hangulSentences) && prev !== "e.g." && prev !== "i.e.")) {
+        chunks.push(rawText.slice(last, m.index));
+        last = end;
+      }
+    }
+    chunks.push(rawText.slice(last));
     const sentences = [];
     for (const c of chunks) {
       const s = pyStrip(c);
@@ -309,14 +337,14 @@
     };
   }
 
-  /** score_text_stylometry(text, path).to_dict() */
+  /** score_text_stylometry(text, path).to_dict(); options: {path, hangulSentences} */
   function score(text, options) {
     const path = options && options.path !== undefined ? options.path : "<text>";
     text = String(text == null ? "" : text);
 
     const words = extractWords(text);
     const wordCount = words.length;
-    const sentences = extractSentences(text);
+    const sentences = extractSentences(text, { hangulSentences: !!(options && options.hangulSentences) });
     const sentenceCount = sentences.length;
     const findings = [];
     const notes = [];

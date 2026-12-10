@@ -1068,11 +1068,111 @@
   const JSONLD_AI_RE = compilePy("DigitalSourceType|trainedAlgorithmicMedia|SoftwareAgent", true);
   const JSONLD_C2PA_RE = compilePy("c2pa|contentcredential", true);
   const HTML_C2PA_META_RE = compilePy("c2pa|content.?credential", true);
-  /* Two spellings on purpose, matching upstream: inspect anchors on a word
-   * boundary and reports the attribute alone, clean anchors on the preceding
-   * whitespace so removing the attribute does not leave a double space. */
-  const DATA_AI_FIND_RE = compilePy("\\bdata-ai(?:[-_][\\w-]*)?\\s*=\\s*[\"'][^\"']*[\"']", true);
-  const DATA_AI_DROP_RE = compilePy("\\sdata-ai(?:[-_][\\w-]*)?\\s*=\\s*[\"'][^\"']*[\"']", true);
+  // Used with fullmatch upstream, hence the anchors.
+  const DATA_AI_ATTR_NAME_RE = compilePy("^data-ai(?:[-_][\\w-]*)?$", true);
+  const RE_ALPHA_START = /^\p{L}/u;  // str.isalpha() on one character
+
+  /**
+   * _find_start_tag_end: exclusive end of the start tag at `start`, or -1 if
+   * unterminated. A '>' inside a quoted value does not end the tag, and a quote
+   * opens a value only right after '=', so quotes inside unquoted values stay
+   * literal.
+   */
+  function findStartTagEnd(text, start) {
+    let i = start + 1;
+    const n = text.length;
+    while (i < n) {
+      const c = text[i];
+      if (c === ">") return i + 1;
+      if (c === '"' || c === "'") {
+        let j = i - 1;
+        while (j > start && HTML_SPACE.includes(text[j])) j -= 1;
+        if (text[j] !== "=") { i += 1; continue; }
+        i = text.indexOf(c, i + 1);
+        if (i < 0) return -1;  // the quoted value never closes
+      }
+      i += 1;
+    }
+    return -1;
+  }
+
+  /**
+   * _iter_start_tags: [start, end] of every '<' + letter ... '>'. Comments,
+   * doctypes and closing tags do not start one, and an unterminated tag
+   * swallows the rest of the document, so a flood of openers costs one pass.
+   */
+  function* iterStartTags(text) {
+    let i = 0;
+    while (i < text.length) {
+      const lt = text.indexOf("<", i);
+      if (lt < 0 || lt + 1 >= text.length) return;
+      if (!RE_ALPHA_START.test(text.slice(lt + 1, lt + 3))) { i = lt + 1; continue; }
+      const end = findStartTagEnd(text, lt);
+      if (end < 0) return;
+      yield [lt, end];
+      i = end;
+    }
+  }
+
+  /**
+   * _data_ai_attr_spans: [start, end] of each data-ai* attribute with a quoted
+   * value in one start tag, leading whitespace included. Names are read only
+   * outside quoted values, so `data-ai=` inside another attribute is not found.
+   */
+  function dataAiAttrSpans(tag) {
+    const spans = [];
+    let i = 1;
+    const n = tag.length;
+    const skipSpace = () => { while (i < n && HTML_SPACE.includes(tag[i])) i += 1; };
+    while (i < n && !(HTML_SPACE + "/>").includes(tag[i])) i += 1;  // tag name
+    while (i < n) {
+      const unitStart = i;
+      skipSpace();
+      if (i >= n || tag[i] === ">") break;
+      const nameStart = i;
+      while (i < n && !("=" + HTML_SPACE + "/>").includes(tag[i])) i += 1;
+      const name = tag.slice(nameStart, i);
+      skipSpace();
+      let closed = false;  // a quoted value that ends
+      if (i < n && tag[i] === "=") {
+        i += 1;
+        skipSpace();
+        if (i < n && (tag[i] === '"' || tag[i] === "'")) {
+          const quote = tag[i];
+          i += 1;
+          while (i < n && tag[i] !== quote) i += 1;
+          closed = i < n;
+          i += 1;  // skip closing quote
+        } else {
+          while (i < n && !(HTML_SPACE + ">").includes(tag[i])) i += 1;
+        }
+      }
+      if (i === unitStart) { i += 1; continue; }  // stray char, e.g. the '/' of a self-closing tag
+      if (closed && search(DATA_AI_ATTR_NAME_RE, name)) spans.push([unitStart, i]);
+    }
+    return spans;
+  }
+
+  /**
+   * _drop_data_ai_attrs_from_start_tags. Scoped to start tags because the
+   * earlier whole-document pattern also deleted `data-ai="..."` written in body
+   * prose, which is visible text.
+   */
+  function dropDataAiAttrs(text) {
+    const parts = [];
+    let count = 0;
+    let last = 0;
+    for (const [tagStart, tagEnd] of iterStartTags(text)) {
+      for (const [s, e] of dataAiAttrSpans(text.slice(tagStart, tagEnd))) {
+        parts.push(text.slice(last, tagStart + s));
+        last = tagStart + e;
+        count += 1;
+      }
+    }
+    if (!count) return { text, count };
+    parts.push(text.slice(last));
+    return { text: parts.join(""), count };
+  }
 
   /** inspect_html(text) -> {hasC2pa, hasAi, findings, details} */
   function inspectHtml(text) {
@@ -1100,10 +1200,12 @@
       findings.push(`comment: ${head(block, 120)}`);
       if (search(HTML_C2PA_META_RE, block)) hasC2pa = true;
     }
-    DATA_AI_FIND_RE.lastIndex = 0;
-    for (const m of text.matchAll(DATA_AI_FIND_RE)) {
-      hasAi = true;
-      findings.push(`attr: ${head(m[0], 80)}`);
+    for (const [tagStart, tagEnd] of iterStartTags(text)) {
+      const tag = text.slice(tagStart, tagEnd);
+      for (const [s, e] of dataAiAttrSpans(tag)) {
+        hasAi = true;
+        findings.push(`attr: ${head(PyRe.pyStrip(tag.slice(s, e)), 80)}`);
+      }
     }
     const uri = inspectEmbeddedDataUris(text);
     if (uri.hasC2pa) hasC2pa = true;
@@ -1145,10 +1247,9 @@
     out = comments.text;
     if (comments.count) actions.push(`drop AI provenance comment x${comments.count}`);
 
-    let attrCount = 0;
-    DATA_AI_DROP_RE.lastIndex = 0;
-    const out2 = out.replace(DATA_AI_DROP_RE, () => { attrCount += 1; return ""; });
-    if (attrCount) { actions.push(`drop data-ai* attributes x${attrCount}`); out = out2; }
+    const attrs = dropDataAiAttrs(out);
+    out = attrs.text;
+    if (attrs.count) actions.push(`drop data-ai* attributes x${attrs.count}`);
 
     const uri = cleanEmbeddedDataUris(out);
     out = uri.text;
@@ -1272,8 +1373,8 @@
     return { hasC2pa: c2pa, hasAi, findings, details: { has_frontmatter: hasFm, keys } };
   }
 
-  const stripNewlines = (s) => s.replace(/^\n+/, "").replace(/\n+$/, "");
-  const lstripNewlines = (s) => s.replace(/^\n+/, "");
+  // str.strip("\r\n")
+  const stripNewlines = (s) => s.replace(/^[\r\n]+/, "").replace(/[\r\n]+$/, "");
 
   /** clean_markdown(text) -> {text, actions} */
   function cleanMarkdown(text) {
@@ -1283,8 +1384,10 @@
     if (m) {
       const block = m[1];
       const body = text.slice(m[0].length);
+      const newline = block.includes("\r\n") ? "\r\n" : "\n";
       const kept = [];
       let dropping = false;  // inside the nested block of a dropped top-level key
+      let droppedAny = false;
       const blockLines = PyRe.pySplitlines(block);
       const rows = parseSimpleYamlKeys(block);
       const rowAt = new Map(rows.map(([, , i], n) => [i, n]));
@@ -1308,22 +1411,29 @@
         } else if (AI_FRONTMATTER_KEYS.has(key.toLowerCase()) || search(AI_META_NAME_RE, key)) {
           actions.push(`drop frontmatter key: ${key}`);
           dropping = true;
+          droppedAny = true;
           continue;
         }
         if (namedValueIsAi(key, val)) {
           actions.push(`drop frontmatter key (value hit): ${key}`);
           dropping = true;
+          droppedAny = true;
           continue;
         }
         dropping = false;
         kept.push(line);
       }
-      const newBlock = stripNewlines(kept.join("\n"));
-      if (newBlock) {
-        out = `---\n${newBlock}\n---\n${body}`;
+      if (!droppedAny) {
+        // Nothing removed: the block stays byte for byte, CRLF included.
+        out = text;
       } else {
-        out = lstripNewlines(body);
-        actions.push("removed empty frontmatter block");
+        const newBlock = stripNewlines(kept.join(newline));
+        if (newBlock) {
+          out = `---${newline}${newBlock}${newline}---${newline}${body}`;
+        } else {
+          out = body;
+          actions.push("removed empty frontmatter block");
+        }
       }
     } else {
       out = text;

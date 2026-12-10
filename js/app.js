@@ -808,10 +808,13 @@
       /* Upstream folds inspection_incomplete into still_has_ai_metadata: a file
        * we could not read to the end cannot be called clean. */
       if (r.inspectionIncomplete) findings.push(t("avTruncated"));
+      /* OGG and AAC come back untouched, whatever the file is named. */
+      const untouched = r.format === "ogg" || r.format === "aac";
+      if (untouched) findings.push(t("avUntouched"));
       return {
         blob: r.blob,
         findings,
-        incomplete: r.inspectionIncomplete,
+        incomplete: r.inspectionIncomplete || untouched,
       };
     }
     if (CONTAINER_KIND[ext]) {

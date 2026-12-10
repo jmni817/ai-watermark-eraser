@@ -418,6 +418,22 @@ HTMLS = {
     "data_airline_not_ai": '<span data-airline="LH">Lufthansa</span>',
     "data_ai_mixed": ('<div data-aid="42" data-ai="gpt" data-airline="LH" data-ai-x="1" '
                       'data-ai_x="2">Hi</div>'),
+    # Upstream 6f8be67: data-ai* is read as a real attribute of a start tag.
+    "data_ai_other_quote_inside": """<div data-ai-note="it's gpt" class="a">Hi</div>""",
+    "data_ai_double_inside_single": """<p data-ai='say "hi"' id=x>Hi</p>""",
+    "data_ai_in_prose": '<p>Write data-ai="gpt" in a tag.</p>',
+    "data_ai_in_other_value": """<p title=' data-ai="gpt"' data-ai="1">Hi</p>""",
+    "data_ai_multiline_value": '<p data-ai="a\nb"\n data-ai-x = "c">Hi</p>',
+    "data_ai_gt_in_value": '<p data-ai="a>b" class="k">Hi</p>',
+    "data_ai_unquoted": "<p data-ai=gpt data-ai-y>Hi</p>",
+    "data_ai_self_closing": '<br/><img data-ai="1"/><img / data-ai="2" / >',
+    "data_ai_no_space": '<p class="a"data-ai="1"data-ai-b="2">Hi</p>',
+    "data_ai_unterminated_tag": '<p data-ai="1">a</p><b data-ai="2',
+    "data_ai_unterminated_quote": '<p data-ai="1>a</p><b data-ai=\'2\'>x',
+    "data_ai_literal_quote": """<p a=it's data-ai="1">Hi</p><p ' data-ai="2">Hi</p>""",
+    "data_ai_in_comment": '<!-- <p data-ai="1"> --><!doctype html></p data-ai="3">',
+    "data_ai_lone_lt": '1 < 2 <\u00e9 data-ai="1"> <3 data-ai="2"> <\U00020000 data-ai="4"> <',
+    "data_ai_dotless_i": '<p data-a\u0131="1" DATA-AI-X="2" data-ai-\u00e9="3" data-ai\n="4">Hi</p>',
     "dotted_capital_i_before_jsonld": ('<p>\u0130stanbul</p><SCRIPT type="application/ld+json">'
                                        '{"digitalSourceType":"trainedAlgorithmicMedia"}</SCRIPT>'
                                        '<script>const city = "\u0130zmir";</script>'),
@@ -451,6 +467,14 @@ MARKDOWNS = {
     # Frontmatter shapes.
     "only_ai_keys": "---\ngenerator: Claude\n---\n\n\nBody\n",
     "crlf": "---\r\ntitle: Demo\r\ngenerator: Claude\r\n---\r\nBody\r\n",
+    # Upstream: an untouched block stays byte for byte, a rebuilt one keeps its
+    # line endings, and the body keeps its leading blank lines.
+    "fm_untouched_crlf": "---\r\ntitle: Demo\r\n\r\nauthor: you\r\n---\r\n\r\nBody\r\n",
+    "fm_untouched_blank_edges": "---\n\ntitle: Demo\n\n---\n\nBody\n",
+    "fm_untouched_only_comment": "---\n# note\n\n---\n\nBody\n",
+    "fm_untouched_at_eof": "---\ntitle: Demo\n---",
+    "fm_mixed_newlines": "---\ntitle: Demo\r\ngenerator: Claude\nauthor: you\n---\nBody\r\n",
+    "fm_only_ai_keys_crlf": "---\r\ngenerator: Claude\r\n---\r\n\r\nBody\r\n",
     "unterminated_frontmatter": "---\ntitle: Demo\ngenerator: Claude\nBody\n",
     "not_at_start": "Intro\n---\ngenerator: Claude\n---\nBody\n",
     "dotted_key": "---\nai.generator: Claude\ntitle: Demo\n---\nBody\n",

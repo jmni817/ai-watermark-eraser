@@ -268,6 +268,14 @@ SAMPLES: dict[str, bytes] = {
     "mp3_truncated_fake_sync": (truncated_id3v2(id3v2_frame(b"TSSE", AI_TEXT))
                                 + b"\xff\xfb\xf0\x00" + MPEG_FRAME),
     # ---- FLAC
+    # Upstream 1d87938: recognised by their bytes and passed through untouched.
+    "ogg": b"OggS" + bytes(24) + b"OpusHead" + AI_TEXT,
+    "aac_adts_f0": b"\xff\xf0" + bytes(30),
+    "aac_adts_f1": b"\xff\xf1" + bytes(30),
+    "aac_adts_f8": b"\xff\xf8" + bytes(30),
+    "aac_adts_f9": b"\xff\xf9" + bytes(30),
+    "mp3_sync_f2": b"\xff\xf2" + bytes(30),
+    "mp3_sync_fa": b"\xff\xfa" + bytes(30),
     "flac_plain": FLAC_STREAM,
     "flac_geob_c2pa": id3v2([(b"GEOB", geob(b"application/c2pa"))]) + FLAC_STREAM,
     "flac_geob_other": id3v2([(b"GEOB", geob(b"image/jpeg"))]) + FLAC_STREAM,
@@ -307,6 +315,8 @@ def _py_clean(data: bytes, fmt: str, strip_all: bool) -> tuple[bytes, list[str],
         cleaned, actions = av_meta._strip_wav(data, strip_all_metadata=strip_all)
     elif fmt == "mp3":
         cleaned, actions = av_meta._strip_id3v2(data, strip_all_metadata=strip_all)
+    elif fmt in ("ogg", "aac"):
+        cleaned, actions = data, []
     else:
         cleaned, actions = av_meta._strip_flac(data, strip_all_metadata=strip_all)
     return cleaned, actions, False

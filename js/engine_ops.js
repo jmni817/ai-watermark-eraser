@@ -31,6 +31,14 @@
     ? u8.buffer
     : u8.slice().buffer;
 
+  /* A leading EF BB BF is an encoding signature, not an invisible character:
+   * Windows PowerShell 5.1 and Excel need it to read the file as UTF-8. Upstream
+   * decode_utf8_bom sets it aside before inspecting and puts it back after. Left
+   * in the text it also hides a Markdown frontmatter block, which has to start
+   * at the first character. A U+FEFF anywhere later is still reported and removed. */
+  const BOM = "\uFEFF";
+  const hasUtf8Bom = (u8) => u8.length >= 3 && u8[0] === 0xef && u8[1] === 0xbb && u8[2] === 0xbf;
+
   const ops = {
     async cleanImageFile({ file, stripAllMetadata, keepIcc }) {
       const u8 = await bytesOf(file);
@@ -44,13 +52,15 @@
       let before;
       let actions;
       let text;
+      let bom = "";
       if (kind === "svg") {
         before = ContainerMeta.inspectSvg(u8);
         const r = ContainerMeta.cleanSvg(u8);
         actions = r.actions;
         text = ContainerMeta.decodeUtf8(r.data, "surrogateescape");
       } else {
-        text = ContainerMeta.decodeUtf8(u8, "surrogateescape");
+        if (hasUtf8Bom(u8)) bom = BOM;
+        text = ContainerMeta.decodeUtf8(bom ? u8.subarray(3) : u8, "surrogateescape");
         before = kind === "html" ? ContainerMeta.inspectHtml(text) : ContainerMeta.inspectMarkdown(text);
         const r = kind === "html" ? ContainerMeta.cleanHtml(text) : ContainerMeta.cleanMarkdown(text);
         actions = r.actions;
@@ -59,13 +69,15 @@
       const { cleaned, stats } = LayerA.clean(text, layerAOptions);
       return {
         before: { hasC2pa: before.hasC2pa, hasAi: before.hasAi, findings: before.findings },
-        actions, stats, buffer: bufferOf(ContainerMeta.encodeUtf8(cleaned)),
+        actions, stats, buffer: bufferOf(ContainerMeta.encodeUtf8(bom + cleaned)),
       };
     },
 
     async cleanTextFile({ file, layerAOptions }) {
+      // Blob.text() drops a leading BOM, so it is looked for in the bytes.
+      const bom = hasUtf8Bom(await bytesOf(file.slice(0, 3))) ? BOM : "";
       const { cleaned, stats } = LayerA.clean(await file.text(), layerAOptions);
-      return { cleaned, stats };
+      return { cleaned: bom + cleaned, stats };
     },
 
     async inspectAvFile({ file }) {
@@ -96,7 +108,7 @@
     /* The threshold rides along with the report so the page can render the
      * "score / threshold" column without holding js/stylometry.js itself. */
     stylometryScore({ text }) {
-      return { report: Stylometry.score(text), defaultThreshold: Stylometry.DEFAULT_THRESHOLD };
+      return { report: Stylometry.score(text, { hangulSentences: true }), defaultThreshold: Stylometry.DEFAULT_THRESHOLD };
     },
 
     /* Repo-owned CJK counterpart of stylometryScore (js/zh_style.js). The

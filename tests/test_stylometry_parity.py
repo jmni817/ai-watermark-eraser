@@ -160,6 +160,13 @@ CASES = {
     "tie_density": TIE_DENSITY,
     "uniform_cv_zero": " ".join("alpha beta gamma delta epsilon." for _ in range(12)),
     "repetitive_mattr": " ".join(["the cat sat on the mat"] * 30) + ".",
+    # Upstream 7bea111: whitespace after a period splits only before a sentence
+    # start, which is any Unicode capital, a digit, a quote or a bracket.
+    "abbreviations": ("The U.S. is large. Version 2.0 is out now, e.g. London and i.e. Paris. "
+                      "E.G. Rome counts too. " + HUMAN_PROSE),
+    "lowercase_after_period": HUMAN_PROSE.lower(),
+    "unicode_capitals": (("\u00c9tude un. \u041f\u0440\u0438\u0432\u0435\u0442 mir. \u03a9mega tri. "
+                          "\U0001d400stral four. \u01c5 title case. \u2160 roman. \u00e9 low. ") * 4),
     "single_word_repeated": " ".join(["word"] * 200),
     "no_word_chars": "!!! ??? ... --- ''' ,,, ;;; :::",
     "quotes_and_brackets": '"Quoted start." (Parenthetical one.) [Bracketed two.] \'Single three.\' 9 lives. x',
@@ -219,6 +226,24 @@ def test_score_parity(name: str) -> None:
     py = score_stylometry.score_text_stylometry(text).to_dict()
     js = _js(text)
     _assert_same(js, py)
+
+
+def _sentences(text: str, options: dict | None = None) -> int:
+    return _js(text, options)["sentence_count"]
+
+
+def test_hangul_sentences_is_an_opt_in_divergence() -> None:
+    """Hangul has no capitals, so upstream's rule sees one sentence here.
+
+    The page asks for hangulSentences (js/engine_ops.js); the default has to
+    stay equal to upstream, and the option must not change other scripts.
+    """
+    korean = "\uc624\ub298\uc740 \ub9d1\ub2e4. \uadf8\ub798\uc11c \uac78\uc5c8\ub2e4. \ucc45\ub3c4 \uc77d\uc5c8\ub2e4."
+    on = {"hangulSentences": True}
+    assert _sentences(korean) == score_stylometry.score_text_stylometry(korean).sentence_count == 1
+    assert _sentences(korean, on) == 3
+    english = CASES["abbreviations"]
+    assert _sentences(english, on) == _sentences(english)
 
 
 def test_path_option() -> None:
