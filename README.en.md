@@ -37,13 +37,14 @@ Photos made or edited with AI carry metadata that says so: C2PA Content Credenti
 
 ## What changed from upstream
 
-The engine from [ivanusto/unmark-web](https://github.com/ivanusto/unmark-web) is used as is. The following was changed for Korean users and mobile use:
+The engine from [ivanusto/unmark-web](https://github.com/ivanusto/unmark-web) is the base. The following was changed for Korean users and mobile use:
 
 - **Korean language**: all 230 interface strings are translated, and Korean is the default language. The upstream test that every locale has the same keys still passes.
 - **Mobile-first layout**: the Photos tab, the one used most, is now the first screen. Tabs and buttons are sized for thumbs (at least 44px), and there is no horizontal scrolling even at 320px wide. Korean text wraps at word boundaries with `word-break: keep-all`.
 - **Accessibility-first design**: the interface was rebuilt around low-vision use. See [Accessibility](#accessibility).
 - **Save straight to Photos**: the Web Share API opens the share sheet so a cleaned photo can go straight to the gallery without passing through the Downloads folder.
 - **Keep colour profile option**: iPhone Display P3 photos lose colour when their ICC profile is removed. A new option, on by default, keeps ICC profiles that carry no AI marker. The engine's default behaviour is unchanged, so the parity tests against upstream still pass.
+- **Korean sentence splitting**: upstream's writing-style analysis splits sentences before capital letters. Hangul has none, so a whole paragraph would count as one sentence. An added option, on for this site, also splits before Hangul. The engine's default behaviour still matches upstream.
 - **Windows local server fix**: on Windows machines whose registry maps `.js` to `text/plain`, the scripts would not run. Fixed in `serve_local.py`.
 
 ## Accessibility
