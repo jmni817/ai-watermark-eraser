@@ -27,30 +27,52 @@
   <script defer src="js/app.js"></script>
 </head>
 <body data-theme="dark">
-  <a class="sr-only" href="#main" data-i18n="skipLink">Skip to content</a>
+  <a class="skip-link" href="#main" data-i18n="skipLink">Skip to content</a>
+  <!-- Icons: one stroke colour (currentColor), so they follow the text contrast. -->
+  <svg hidden aria-hidden="true">
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7.5h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 3h14v18H5z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5.5 5.5"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 8h11v13H9z"/><path d="M15 8V3H4v13h5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-3.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14.5 3.5L20 15M20 20v-5h-5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12.500 5.500 5.500L20 6.500"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20.500h20z"/><path d="M12 9.500v5M12 17.500v.1"/></symbol>
+    <symbol id="i-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><path d="M9 9.500a3 3 0 1 1 4 2.800c-.7.300-1 .700-1 1.700M12 17v.1"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><path d="M7.500 12h9"/></symbol>
+    <symbol id="i-cross" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+    <symbol id="i-wait" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3c0 5 10 13 10 18M17 3c0 5-10 13-10 18"/></symbol>
+  </svg>
+  <div id="sr-status" class="sr-only" role="status"></div>
+  <p id="new-tab-note" hidden data-i18n="opensNewTab">Opens in a new tab</p>
   <div class="app-container">
     <header>
-      <a href="#" class="brand" aria-label="ai-watermark-eraser">
-        <div class="brand-icon" aria-hidden="true">🛡️</div>
+      <div class="brand">
+        <div class="brand-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"></use></svg></div>
         <div>
-          <div class="brand-title" data-i18n="appTitle">ai-watermark-eraser</div>
+          <h1 class="brand-title" data-i18n="appTitle">ai-watermark-eraser</h1>
           <div class="brand-sub" data-i18n="appSub">Remove AI watermarks and provenance metadata · in your browser · works with watermarks-remover</div>
         </div>
-      </a>
+      </div>
       <div class="header-controls">
         <select class="lang-select" id="sel-lang" data-i18n-title="btnLangTitle" title="Interface language" aria-label="Interface language"></select>
-        <button class="btn-icon" id="btn-theme" type="button" data-i18n-title="btnThemeTitle" title="Toggle theme" aria-label="Toggle theme" aria-pressed="true">🌙</button>
-        <button class="btn-icon" id="btn-settings" type="button" data-i18n-title="btnSettingsTitle" title="Server settings" aria-label="Server settings" aria-expanded="false" aria-controls="settings-panel">⚙️</button>
-        <a href="https://github.com/jmni817/ai-watermark-eraser" target="_blank" rel="noopener noreferrer" class="btn-icon" title="GitHub" aria-label="Source on GitHub">
-          <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-        </a>
+        <button class="btn-icon" id="btn-theme" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use id="theme-icon" href="#i-sun"></use></svg><span id="theme-label" data-i18n="btnThemeToLight">Light screen</span></button>
+        <button class="btn-icon" id="btn-settings" type="button" aria-expanded="false" aria-controls="settings-panel"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"></use></svg><span data-i18n="btnSettingsTitle">Server settings</span></button>
+        <a href="https://github.com/jmni817/ai-watermark-eraser" target="_blank" rel="noopener noreferrer" class="btn-icon">GitHub</a>
       </div>
     </header>
 
-    <main id="main">
+    <main id="main" tabindex="-1">
       <div class="privacy-banner" role="status">
         <div class="privacy-text">
-          <span aria-hidden="true">🔒</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"></use></svg>
           <span id="engine-desc" data-i18n="engineDescBrowser">Your files never leave this device. Everything is processed inside your browser, and nothing is uploaded.</span>
         </div>
         <div id="engine-status" class="engine-status-badge">
@@ -60,7 +82,7 @@
       </div>
 
       <section class="settings-panel" id="settings-panel" hidden aria-labelledby="settings-title">
-        <h2 id="settings-title" class="box-header" data-i18n="settingsTitle">Server connection (optional)</h2>
+        <h2 id="settings-title" class="settings-title" data-i18n="settingsTitle">Server connection (optional)</h2>
         <div class="settings-grid">
           <div class="field">
             <label for="srv-url" data-i18n="srvUrl">Service URL</label>
@@ -75,7 +97,7 @@
           <label class="checkbox-label"><input type="checkbox" id="srv-remember" /> <span data-i18n="srvRemember">Remember in this browser</span></label>
           <button class="btn btn-secondary" id="btn-srv-test" type="button" data-i18n="btnTest">Test connection</button>
           <button class="btn btn-secondary" id="btn-srv-clear" type="button" data-i18n="btnForget">Forget</button>
-          <span id="srv-status" aria-live="polite"></span>
+          <span id="srv-status" role="status"></span>
         </div>
         <div class="engine-select" role="radiogroup" aria-labelledby="engine-pref-label">
           <span id="engine-pref-label" data-i18n="enginePref">Processing:</span>
@@ -86,52 +108,55 @@
         <p class="settings-note" data-i18n-html="settingsNote"></p>
       </section>
 
-      <div class="tabs-nav" role="tablist" aria-label="Tools">
+      <div class="tabs-nav" role="tablist" aria-label="Tools" data-i18n-label="toolsLabel">
         <button class="tab-btn active" role="tab" id="tab-btn-file" aria-selected="true" aria-controls="tab-file" data-tab="tab-file" type="button">
-          <span aria-hidden="true">📷</span><span data-i18n="tabFile">Files &amp; media (metadata / C2PA)</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-camera"></use></svg><span data-i18n="tabFile">Files &amp; media (metadata / C2PA)</span>
         </button>
         <button class="tab-btn" role="tab" id="tab-btn-text" aria-selected="false" aria-controls="tab-text" data-tab="tab-text" tabindex="-1" type="button">
-          <span aria-hidden="true">📝</span><span data-i18n="tabText">Text (Layer A)</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-text"></use></svg><span data-i18n="tabText">Text (Layer A)</span>
         </button>
         <button class="tab-btn" role="tab" id="tab-btn-inspect" aria-selected="false" aria-controls="tab-inspect" data-tab="tab-inspect" tabindex="-1" type="button">
-          <span aria-hidden="true">🔬</span><span data-i18n="tabInspect">Inspector</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"></use></svg><span data-i18n="tabInspect">Inspector</span>
         </button>
       </div>
 
       <div class="tab-pane active" id="tab-file" role="tabpanel" aria-labelledby="tab-btn-file">
         <div class="main-card">
-          <input type="file" id="file-input" class="sr-only" multiple accept=".png,.jpg,.jpeg,.webp,.avif,.heic,.heif,.bmp,.gif,.tif,.tiff,.mp4,.mov,.m4v,.m4a,.mp3,.wav,.flac,.txt,.md,.markdown,.html,.htm,.svg,.pdf,.docx,.odt,.epub" />
-          <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-describedby="dropzone-desc">
-            <div class="dropzone-icon" aria-hidden="true">📥</div>
-            <div class="dropzone-title" data-i18n="dropTitle">Drop files here, or press Enter to browse</div>
-            <div class="dropzone-desc" id="dropzone-desc" data-i18n="dropDescBrowser">On this device: PNG, JPEG, WebP, AVIF, HEIC, BMP, GIF, TIFF and MP4, MOV, M4A, M4V, MP3, WAV, FLAC (metadata; audio and video at any size), TXT, and MD/HTML/SVG with their metadata, AI comments, frontmatter and embedded images. PDF, DOCX, ODT, EPUB need a server.</div>
-          </div>
+          <h2 class="sr-only" data-i18n="tabFile">Photos &amp; files</h2>
+          <input type="file" id="file-input" hidden multiple accept=".png,.jpg,.jpeg,.webp,.avif,.heic,.heif,.bmp,.gif,.tif,.tiff,.mp4,.mov,.m4v,.m4a,.mp3,.wav,.flac,.txt,.md,.markdown,.html,.htm,.svg,.pdf,.docx,.odt,.epub" />
+          <button class="dropzone" id="dropzone" type="button" aria-describedby="dropzone-desc">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-upload"></use></svg>
+            <span data-i18n="dropTitle">Drop files here, or press Enter to browse</span>
+          </button>
+          <p class="dropzone-desc" id="dropzone-desc" data-i18n="dropDescBrowser"></p>
           <div class="options-bar mt-14">
             <div class="options-group">
-              <label class="checkbox-label" data-i18n-title="optKeepMetaTitle"><input type="checkbox" id="opt-keep-meta" /><span data-i18n="optKeepMeta">Keep non-AI metadata (only drop AI/C2PA hits)</span></label>
-              <label class="checkbox-label" data-i18n-title="optKeepIccTitle"><input type="checkbox" id="opt-keep-icc" checked /><span data-i18n="optKeepIcc">Keep the colour profile (ICC)</span></label>
+              <div class="option"><label class="checkbox-label"><input type="checkbox" id="opt-keep-meta" aria-describedby="help-opt-keep-meta" /><span data-i18n="optKeepMeta">Keep non-AI metadata (only drop AI/C2PA hits)</span></label><p class="help" id="help-opt-keep-meta" data-i18n="optKeepMetaTitle"></p></div>
+              <div class="option"><label class="checkbox-label"><input type="checkbox" id="opt-keep-icc" aria-describedby="help-opt-keep-icc" checked /><span data-i18n="optKeepIcc">Keep the colour profile (ICC)</span></label><p class="help" id="help-opt-keep-icc" data-i18n="optKeepIccTitle"></p></div>
             </div>
           </div>
-          <div id="file-results-container" aria-live="polite"></div>
+          <h3 class="results-title" id="results-title" hidden data-i18n="resultsTitle">Results</h3>
+          <ul class="file-list" id="file-results-container" role="list" aria-labelledby="results-title"></ul>
         </div>
       </div>
 
       <div class="tab-pane" id="tab-text" role="tabpanel" aria-labelledby="tab-btn-text" hidden>
         <div class="main-card">
+          <h2 class="sr-only" data-i18n="tabText">Text</h2>
           <div class="options-bar">
             <div class="options-group">
-              <label class="checkbox-label" data-i18n-title="optSpacesTitle"><input type="checkbox" id="opt-spaces" checked /><span data-i18n="optSpaces">Normalize space homoglyphs</span></label>
-              <label class="checkbox-label" data-i18n-title="optNfkcTitle"><input type="checkbox" id="opt-nfkc" /><span data-i18n="optNfkc">NFKC normalize</span></label>
-              <label class="checkbox-label" data-i18n-title="optLatinTitle"><input type="checkbox" id="opt-latin" /><span data-i18n="optLatin">Replace Latin confusables (aggressive)</span></label>
-              <label class="checkbox-label" data-i18n-title="optGlueTitle"><input type="checkbox" id="opt-glue" /><span data-i18n="optGlue">Strip emoji/script glue too (paranoid)</span></label>
+              <div class="option"><label class="checkbox-label"><input type="checkbox" id="opt-spaces" aria-describedby="help-opt-spaces" checked /><span data-i18n="optSpaces">Normalize space homoglyphs</span></label><p class="help" id="help-opt-spaces" data-i18n="optSpacesTitle"></p></div>
+              <div class="option"><label class="checkbox-label"><input type="checkbox" id="opt-nfkc" aria-describedby="help-opt-nfkc" /><span data-i18n="optNfkc">NFKC normalize</span></label><p class="help" id="help-opt-nfkc" data-i18n="optNfkcTitle"></p></div>
+              <div class="option"><label class="checkbox-label"><input type="checkbox" id="opt-latin" aria-describedby="help-opt-latin" /><span data-i18n="optLatin">Replace Latin confusables (aggressive)</span></label><p class="help" id="help-opt-latin" data-i18n="optLatinTitle"></p></div>
+              <div class="option"><label class="checkbox-label"><input type="checkbox" id="opt-glue" aria-describedby="help-opt-glue" /><span data-i18n="optGlue">Strip emoji/script glue too (paranoid)</span></label><p class="help" id="help-opt-glue" data-i18n="optGlueTitle"></p></div>
             </div>
-            <button class="btn btn-secondary btn-sm" id="btn-sample-text" type="button" data-i18n="btnSample">Load sample</button>
+            <button class="btn btn-secondary" id="btn-sample-text" type="button" data-i18n="btnSample">Load sample</button>
           </div>
           <div class="text-grid">
             <div class="text-box-container">
               <div class="box-header">
                 <label for="input-text" data-i18n="inputHeader">Original text</label>
-                <span id="char-count-in" aria-live="polite">0</span>
+                <span id="char-count-in">0</span>
               </div>
               <div class="textarea-wrapper">
                 <textarea id="input-text" data-i18n-placeholder="inputPlaceholder" placeholder="Paste text from ChatGPT / Claude / Gemini / a PDF…" spellcheck="false"></textarea>
@@ -140,30 +165,30 @@
             <div class="text-box-container">
               <div class="box-header">
                 <span id="lbl-output-header" data-i18n="outputHeader">Cleaned text</span>
-                <span id="char-count-out" aria-live="polite">0</span>
+                <span id="char-count-out">0</span>
               </div>
               <div class="textarea-wrapper">
-                <div class="output-preview" id="output-text" tabindex="0" aria-labelledby="lbl-output-header"></div>
+                <div class="output-preview" id="output-text" tabindex="0" role="region" aria-labelledby="lbl-output-header"></div>
               </div>
             </div>
           </div>
-          <div class="report-box" id="text-report-box" aria-live="polite">
-            <div class="report-title"><span aria-hidden="true">🔍</span><span data-i18n="reportTitle">Findings</span></div>
+          <div class="report-box" id="text-report-box">
+            <h3 class="report-title" data-i18n="reportTitle">Findings</h3>
             <div class="tags-container" id="text-report-tags"></div>
           </div>
           <div class="actions-bar mt-20">
             <button class="btn btn-secondary" id="btn-clear-text" type="button" data-i18n="btnClear">Clear</button>
-            <button class="btn btn-primary" id="btn-copy-text" type="button"><span aria-hidden="true">📋</span><span data-i18n="btnCopy">Copy cleaned text</span></button>
+            <button class="btn btn-primary" id="btn-copy-text" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"></use></svg><span data-i18n="btnCopy">Copy cleaned text</span></button>
           </div>
 
           <!-- Optional AI rewrite. Hidden unless serve_local.py reports a configured
                local endpoint (GET /llm-config); on GitHub Pages it never appears. -->
           <div class="report-box rewrite-box" id="rewrite-box" hidden>
-            <div class="report-title"><span aria-hidden="true">✨</span><span id="lbl-rewrite-header" data-i18n="rewriteTitle">AI rewrite</span></div>
+            <h3 class="report-title" id="lbl-rewrite-header" data-i18n="rewriteTitle">AI rewrite</h3>
             <p class="footnote" data-i18n="rewriteNote">Sends the cleaned text to the local endpoint you configured. Cleaning itself never leaves this device.</p>
             <details class="rewrite-prompt mt-14">
               <summary data-i18n="rewritePromptLabel">Rewrite instructions</summary>
-              <textarea id="rewrite-prompt" rows="4" spellcheck="false"></textarea>
+              <textarea id="rewrite-prompt" rows="4" spellcheck="false" data-i18n-label="rewritePromptLabel" aria-label="Rewrite instructions"></textarea>
             </details>
             <div class="rewrite-controls mt-14">
               <label for="rewrite-mode" data-i18n="rewriteModeLabel">Rewrite strength</label>
@@ -181,11 +206,11 @@
               <button class="btn btn-secondary" id="btn-rewrite-cancel" type="button" hidden data-i18n="btnRewriteCancel">Cancel</button>
             </div>
             <div class="textarea-wrapper mt-14">
-              <div class="output-preview compact" id="rewrite-output" tabindex="0" aria-live="polite" aria-labelledby="lbl-rewrite-header"></div>
+              <div class="output-preview compact" id="rewrite-output" tabindex="0" role="region" aria-live="polite" aria-labelledby="lbl-rewrite-header"></div>
             </div>
             <p class="footnote mt-14" id="rewrite-meter" hidden></p>
             <div class="actions-bar mt-14">
-              <button class="btn btn-secondary" id="btn-copy-rewrite" type="button"><span aria-hidden="true">📋</span><span data-i18n="btnCopyRewrite">Copy rewritten text</span></button>
+              <button class="btn btn-secondary" id="btn-copy-rewrite" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"></use></svg><span data-i18n="btnCopyRewrite">Copy rewritten text</span></button>
             </div>
           </div>
           <p class="footnote rewrite-hint" id="rewrite-hint" hidden data-i18n="rewriteDisabledHint"></p>
@@ -197,27 +222,29 @@
            on the hosted page they report "unavailable" by design. -->
       <div class="tab-pane" id="tab-inspect" role="tabpanel" aria-labelledby="tab-btn-inspect" hidden>
         <div class="main-card">
+          <h2 class="sr-only" data-i18n="tabInspect">Inspector</h2>
           <p class="inspect-intro" data-i18n="inspectIntro">Runs every detector on the same input and reports each one separately. Character-level marks, file metadata and statistical (token-sampling) watermarks are different worlds, and cleaning one says nothing about the others.</p>
           <div class="text-box-container inspect-input">
             <div class="box-header">
               <label for="inspect-text" data-i18n="inspectInputLabel">Text to inspect</label>
-              <span id="inspect-count" aria-live="polite">0</span>
+              <span id="inspect-count">0</span>
             </div>
             <div class="textarea-wrapper">
               <textarea id="inspect-text" data-i18n-placeholder="inspectPlaceholder" placeholder="Paste text here, or load it from the Text tab…" spellcheck="false"></textarea>
             </div>
           </div>
           <div class="options-bar mt-14">
-            <div class="options-group">
-              <button class="btn btn-secondary btn-sm" id="btn-inspect-from-text" type="button" data-i18n="inspectFromText">Use text from the Text tab</button>
-              <button class="btn btn-secondary btn-sm" id="btn-inspect-file" type="button" data-i18n="inspectPickFile">Inspect an image, audio or video file…</button>
-              <input type="file" id="inspect-file-input" class="sr-only" accept=".png,.jpg,.jpeg,.webp,.avif,.heic,.heif,.bmp,.gif,.tif,.tiff,.mp4,.mov,.m4v,.m4a,.mp3,.wav,.flac" />
-              <span id="inspect-file-name" class="mode-note"></span>
+            <div class="inspect-tools">
+              <button class="btn btn-secondary" id="btn-inspect-from-text" type="button" data-i18n="inspectFromText">Use text from the Text tab</button>
+              <button class="btn btn-secondary" id="btn-inspect-file" type="button" data-i18n="inspectPickFile">Inspect an image, audio or video file…</button>
+              <input type="file" id="inspect-file-input" hidden accept=".png,.jpg,.jpeg,.webp,.avif,.heic,.heif,.bmp,.gif,.tif,.tiff,.mp4,.mov,.m4v,.m4a,.mp3,.wav,.flac" />
+              <button class="btn btn-secondary" id="btn-inspect-file-clear" type="button" hidden data-i18n="inspectFileClear">Remove the file and go back to text</button>
+              <span id="inspect-file-name" class="mode-note" role="status"></span>
             </div>
-            <label class="checkbox-label inspect-key" id="inspect-key-wrap" hidden data-i18n-title="inspectKeyTitle">
+            <div id="inspect-key-wrap" hidden><label class="checkbox-label inspect-key">
               <span data-i18n="inspectKeyProfile">Detection key</span>
-              <select id="inspect-key"><option value="a">A</option><option value="b">B</option></select>
-            </label>
+              <select id="inspect-key" aria-describedby="help-inspect-key"><option value="a">A</option><option value="b">B</option></select>
+            </label><p class="help" id="help-inspect-key" data-i18n="inspectKeyTitle"></p></div>
           </div>
           <details class="gumbel-panel mt-14" id="inspect-gumbel">
             <summary data-i18n="inspectGumbelPanel">Keyed-Gumbel (EXP) key</summary>
@@ -232,21 +259,21 @@
             </div>
           </details>
           <div class="actions-bar mt-14">
-            <button class="btn btn-primary" id="btn-inspect-run" type="button"><span aria-hidden="true">🔬</span><span data-i18n="btnInspect">Inspect</span></button>
-            <button class="btn btn-secondary" id="btn-inspect-clean" type="button"><span aria-hidden="true">🧹</span><span data-i18n="btnInspectClean">Clean (Layer A) &amp; re-inspect</span></button>
+            <button class="btn btn-primary" id="btn-inspect-run" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"></use></svg><span data-i18n="btnInspect">Inspect</span></button>
+            <button class="btn btn-secondary" id="btn-inspect-clean" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"></use></svg><span data-i18n="btnInspectClean">Clean (Layer A) &amp; re-inspect</span></button>
             <button class="btn btn-secondary" id="btn-inspect-cancel" type="button" hidden data-i18n="btnRewriteCancel">Cancel</button>
-            <button class="btn btn-secondary" id="btn-inspect-json" type="button"><span aria-hidden="true">📋</span><span data-i18n="btnInspectJson">Copy JSON report</span></button>
-            <span id="inspect-status" class="mode-note" aria-live="polite"></span>
+            <button class="btn btn-secondary" id="btn-inspect-json" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-copy"></use></svg><span data-i18n="btnInspectJson">Copy JSON report</span></button>
+            <span id="inspect-status" role="status"></span>
           </div>
-          <div id="inspect-results" class="inspect-results" aria-live="polite"></div>
+          <div id="inspect-results"></div>
           <div class="report-box" id="inspect-overall">
-            <div class="report-title"><span aria-hidden="true">🧾</span><span data-i18n="inspectOverall">Overall</span></div>
+            <h3 class="report-title" data-i18n="inspectOverall">Overall</h3>
             <div id="inspect-overall-lines" class="inspect-overall-lines"></div>
           </div>
 
           <!-- Demo generator: only when the local statistical sidecar is up. -->
           <div class="report-box rewrite-box" id="stat-demo-box" hidden>
-            <div class="report-title"><span aria-hidden="true">🧪</span><span data-i18n="statDemoTitle">Generate a watermarked sample (local sidecar)</span></div>
+            <h3 class="report-title" data-i18n="statDemoTitle">Generate a watermarked sample (local sidecar)</h3>
             <p class="footnote" data-i18n="statDemoNote">Generates text with a known key so you can watch the statistical detectors agree with the right key, disagree with the wrong one, and ignore Layer A cleaning entirely. Runs on your own machine.</p>
             <div class="rewrite-controls mt-14">
               <label for="stat-demo-prompt" data-i18n="statDemoPrompt">Prompt</label>
@@ -285,13 +312,14 @@
           </div>
         </div>
       </section>
-    </main>
 
-    <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-icon" aria-hidden="true">✅</span><span id="toast-msg"></span></div>
+      <!-- Announced through #sr-status; this box is the visible copy. -->
+      <div class="toast" id="toast"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use id="toast-icon" href="#i-check"></use></svg><span id="toast-msg"></span><button class="btn btn-secondary" id="toast-close" type="button" data-i18n="btnClose">Close</button></div>
+    </main>
 
     <footer>
       <p data-i18n-html="footerCredit"></p>
-      <p class="footnote" data-i18n="footerPrivacy">No analytics, no web fonts, no third-party requests. Network calls only go to the server URL you configure.</p>
+      <p class="footnote" data-i18n="footerPrivacy">No analytics, no third-party requests; fonts are served from this site. Network calls only go to the server URL you configure.</p>
     </footer>
   </div>
 

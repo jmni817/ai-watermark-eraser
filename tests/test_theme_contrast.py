@@ -1,10 +1,9 @@
-"""The palette comment in css/app.css claims WCAG AA. This checks it.
+"""The comment at the top of css/app.css promises high contrast. This checks it.
 
-Stock system colours and translucent cards both look fine at a glance and can
-still read poorly. The comment at the top of the stylesheet says every text and badge
-colour clears 4.5:1 against both the page and the card background it can sit
-on, in both themes. That is a claim, so it gets a test: a palette tweak that
-looks nicer and reads worse fails here instead of shipping.
+Every text colour must clear WCAG AAA (7:1) on every surface it can sit on, in
+both themes, with no exempt "muted" tone. Control borders must clear 4.5:1 (WCAG
+asks for 3:1). A palette tweak that looks nicer and reads worse fails here
+instead of shipping.
 
 Pure stdlib, no node and no upstream checkout, so it runs everywhere the rest
 of the suite does.
@@ -18,13 +17,10 @@ import pytest
 
 CSS = (Path(__file__).resolve().parent.parent / "css" / "app.css").read_text(encoding="utf-8")
 
-# Text and badge colours, and the background each one is allowed to sit on.
-# --text-muted is exempt: it is used only for flags and hints at 10-12px that
-# repeat information already carried by an adjacent AA colour, and holding it to
-# 4.5:1 would collapse the visual hierarchy the muting exists to create.
-FOREGROUNDS = ("text-primary", "text-secondary", "accent", "success", "warning", "danger")
-BACKGROUNDS = ("bg-primary", "bg-secondary", "bg-card")
-AA = 4.5
+FOREGROUNDS = ("text-primary", "text-secondary", "text-muted", "accent")
+BACKGROUNDS = ("bg-primary", "bg-card", "bg-hover")
+AAA = 7.0
+BORDER = 4.5
 
 
 def _block(selector: str) -> dict[str, str]:
@@ -77,21 +73,25 @@ def _resolve(palette: dict[str, str], token: str) -> tuple[float, float, float, 
 @pytest.mark.parametrize("theme", ["dark", "light"])
 @pytest.mark.parametrize("bg_token", BACKGROUNDS)
 @pytest.mark.parametrize("fg_token", FOREGROUNDS)
-def test_text_colours_clear_aa(theme: str, bg_token: str, fg_token: str) -> None:
+def test_text_colours_clear_aaa(theme: str, bg_token: str, fg_token: str) -> None:
     palette = DARK if theme == "dark" else LIGHT
     ratio = _contrast(_resolve(palette, fg_token), _resolve(palette, bg_token))
-    assert ratio >= AA, f"{theme}: --{fg_token} on --{bg_token} is {ratio:.2f}:1, below {AA}"
+    assert ratio >= AAA, f"{theme}: --{fg_token} on --{bg_token} is {ratio:.2f}:1, below {AAA}"
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])
-def test_button_labels_clear_aa_on_their_fill(theme: str) -> None:
-    """The one pair where the background is the button fill, not the page."""
+def test_fills_and_borders(theme: str) -> None:
     palette = DARK if theme == "dark" else LIGHT
-    for fill in ("accent-fill", "accent-fill-hover"):
-        ratio = _contrast(_resolve(palette, "on-accent"), _resolve(palette, fill))
-        assert ratio >= AA, f"{theme}: --on-accent on --{fill} is {ratio:.2f}:1"
-    ratio = _contrast(_resolve(palette, "on-brand"), _resolve(palette, "brand-from"))
-    assert ratio >= 3.0, f"{theme}: --on-brand on --brand-from is {ratio:.2f}:1"
+    label = _contrast(_resolve(palette, "on-accent"), _resolve(palette, "accent"))
+    assert label >= AAA, f"{theme}: --on-accent on --accent is {label:.2f}:1"
+    for bg in ("bg-primary", "bg-card"):
+        ratio = _contrast(_resolve(palette, "border-color"), _resolve(palette, bg))
+        assert ratio >= BORDER, f"{theme}: --border-color on --{bg} is {ratio:.2f}:1"
+
+
+def test_surfaces_are_opaque() -> None:
+    """A translucent layer makes every ratio above depend on what is behind it."""
+    assert not re.search(r"rgba\(|hsla\(|backdrop-filter|[^-]opacity:\s*0?\.", CSS)
 
 
 def test_both_themes_define_the_same_tokens() -> None:

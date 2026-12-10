@@ -20,7 +20,7 @@ vm.runInContext(src, ctx);
 
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const used = new Set();
-for (const m of html.matchAll(/data-i18n(?:-title|-placeholder|-content|-html)?="([^"]+)"/g)) used.add(m[1]);
+for (const m of html.matchAll(/data-i18n(?:-title|-placeholder|-content|-html|-label)?="([^"]+)"/g)) used.add(m[1]);
 
 process.stdout.write(JSON.stringify({
   dict: Object.fromEntries(Object.entries(ctx.__dict).map(([lang, d]) => [lang, Object.keys(d)])),

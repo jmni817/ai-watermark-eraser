@@ -38,11 +38,45 @@
   const debounce = (fn, ms) => { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => fn(...a), ms); }; };
 
   // ---------------------------------------------------------------- toast
-  let toastTimer = null;
-  function toast(msg, icon = "✅") {
-    $("toast-msg").textContent = msg; $("toast-icon").textContent = icon;
-    $("toast").classList.add("show"); clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2500);
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  /* Decorative: the words next to it carry the meaning, so it is hidden from screen readers. */
+  function icon(name) {
+    const svg = document.createElementNS(SVG_NS, "svg"), use = document.createElementNS(SVG_NS, "use");
+    svg.setAttribute("class", "icon"); svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
+    use.setAttribute("href", "#i-" + name); svg.appendChild(use);
+    return svg;
+  }
+  const withIcon = (e, name, text) => { e.replaceChildren(icon(name), el("span", null, text)); return e; };
+
+  /* One live region for the whole page. Emptied first so the same message twice is read twice. */
+  let announceTimer = null;
+  function announce(msg) {
+    $("sr-status").textContent = ""; clearTimeout(announceTimer);
+    announceTimer = setTimeout(() => { $("sr-status").textContent = msg; }, 60);
+  }
+
+  /* Someone using a magnifier has to find the box before reading it: plain
+   * messages stay 10 s (longer while hovered or focused), warnings until closed. */
+  const TOAST_MS = 10000;
+  let toastTimer = null, toastSticky = false;
+  const hideToast = () => { clearTimeout(toastTimer); $("toast").classList.remove("show"); };
+  const armToast = () => { clearTimeout(toastTimer); if (!toastSticky) toastTimer = setTimeout(hideToast, TOAST_MS); };
+  function toast(msg, kind = "check") {
+    $("toast-msg").textContent = msg; $("toast-icon").setAttribute("href", "#i-" + kind);
+    toastSticky = kind !== "check";
+    $("toast").classList.add("show"); announce(msg); armToast();
+  }
+  $("toast-close").addEventListener("click", hideToast);
+  for (const ev of ["mouseenter", "focusin"]) $("toast").addEventListener(ev, () => clearTimeout(toastTimer));
+  for (const ev of ["mouseleave", "focusout"]) $("toast").addEventListener(ev, () => { if ($("toast").classList.contains("show")) armToast(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideToast(); });
+
+  /* Busy buttons stay focusable (aria-disabled, not disabled): disabling the
+   * focused button would throw a keyboard user back to the top of the page. */
+  const setOff = (id, off) => { if (off) $(id).setAttribute("aria-disabled", "true"); else $(id).removeAttribute("aria-disabled"); };
+  function toggleCancel(id, show, home) {
+    if (!show && document.activeElement === $(id)) $(home).focus();
+    $(id).hidden = !show;
   }
 
   // ---------------------------------------------------------------- server / engine state
@@ -119,6 +153,7 @@
    * asynchronous now, so replies can arrive out of order. Only the newest one
    * is allowed to paint. */
   let textRun = 0;
+  const announceReport = debounce((s) => { if (inputEl.value) announce(s); }, 1000);   // after typing stops, not per key
   async function runText() {
     const text = inputEl.value;
     const box = $("text-report-box"), tags = $("text-report-tags");
@@ -131,13 +166,14 @@
     $("char-count-out").textContent = t("chars", { n: stats.output_length });
     tags.replaceChildren();
     let any = false;
-    for (const [label, n] of Object.entries(stats.removed)) { any = true; tags.appendChild(el("span", "tag-badge", "⚠️ " + t("removedTag", { n, label }))); }
+    for (const [label, n] of Object.entries(stats.removed)) { any = true; tags.appendChild(withIcon(el("span", "tag-badge"), "alert", t("removedTag", { n, label }))); }
     for (const [label, n] of Object.entries(stats.replaced)) {
       any = true;
-      tags.appendChild(el("span", "tag-badge", label === "NFKC_normalize" ? "🔤 " + t("nfkcTag", { n }) : "🔄 " + t("replacedTag", { n, label })));
+      tags.appendChild(withIcon(el("span", "tag-badge"), "refresh", label === "NFKC_normalize" ? t("nfkcTag", { n }) : t("replacedTag", { n, label })));
     }
-    if (!any) tags.appendChild(el("span", "tag-badge clean", t("cleanText")));
+    if (!any) tags.appendChild(withIcon(el("span", "tag-badge"), "check", t("cleanText")));
     box.classList.add("show");
+    announceReport([...tags.children].map((e) => e.textContent).join(", "));
     clearRewriteOutput();          // stale rewrites must not outlive their input
   }
   const runTextDebounced = debounce(runText, 120);
@@ -146,9 +182,9 @@
   $("btn-clear-text").addEventListener("click", () => { inputEl.value = ""; runText(); inputEl.focus(); });
   $("btn-sample-text").addEventListener("click", () => { inputEl.value = t("sample"); runText(); });
   $("btn-copy-text").addEventListener("click", async () => {
-    const text = outputEl.textContent; if (!text) return;
+    const text = outputEl.textContent; if (!text) { toast(t("copyEmpty"), "alert"); return; }
     try { await navigator.clipboard.writeText(text); toast(t("copied")); }
-    catch (_) { toast(t("copyFailed"), "⚠️"); }
+    catch (_) { toast(t("copyFailed"), "alert"); }
   });
 
   // ---------------------------------------------------------------- AI rewrite (local endpoint only)
@@ -221,8 +257,8 @@
 
   function setRewriteBusy(on) {
     rewrite.busy = on;
-    $("btn-rewrite").disabled = on;
-    $("btn-rewrite-cancel").hidden = !on;
+    setOff("btn-rewrite", on);
+    toggleCancel("btn-rewrite-cancel", on, "btn-rewrite");
   }
 
   const replyText = (res) => {
@@ -235,7 +271,7 @@
   async function runRewrite() {
     if (rewrite.busy) return;
     const text = outputEl.textContent;
-    if (!text.trim()) { toast(t("rewriteEmpty"), "⚠️"); return; }
+    if (!text.trim()) { toast(t("rewriteEmpty"), "alert"); return; }
     const out = $("rewrite-output");
     out.textContent = t("rewriteBusy");
     $("rewrite-meter").hidden = true;
@@ -255,7 +291,7 @@
       } catch (e) {
         const reason = String((e && e.message) || e);
         out.textContent = "";
-        toast(reason === "cancelled" ? t("rewriteCancelled") : t("rewriteFailed", { msg: reason }), "⚠️");
+        toast(reason === "cancelled" ? t("rewriteCancelled") : t("rewriteFailed", { msg: reason }), "alert");
         return;
       }
       if (stale()) { out.textContent = ""; return; }
@@ -280,7 +316,7 @@
         // keep the last good output; only the extra round is lost
         const reason = String((e && e.message) || e);
         out.textContent = current;
-        toast(reason === "cancelled" ? t("rewriteCancelled") : t("rewriteFailed", { msg: reason }), "⚠️");
+        toast(reason === "cancelled" ? t("rewriteCancelled") : t("rewriteFailed", { msg: reason }), "alert");
       }
       await showRewriteMeter(text, current, rounds);
     } finally {
@@ -320,9 +356,9 @@
     $("btn-rewrite").addEventListener("click", runRewrite);
     $("btn-rewrite-cancel").addEventListener("click", () => { if (rewrite.ctrl) rewrite.ctrl.abort(); });
     $("btn-copy-rewrite").addEventListener("click", async () => {
-      const text = $("rewrite-output").textContent; if (!text) return;
+      const text = $("rewrite-output").textContent; if (!text) { toast(t("copyEmpty"), "alert"); return; }
       try { await navigator.clipboard.writeText(text); toast(t("copied")); }
-      catch (_) { toast(t("copyFailed"), "⚠️"); }
+      catch (_) { toast(t("copyFailed"), "alert"); }
     });
 
     // Best-effort: many OpenAI-compatible servers expose /v1/models, some don't.
@@ -385,12 +421,12 @@
   }
   function setInspectBusy(on) {
     insp.busy = on;
-    $("btn-inspect-run").disabled = on; $("btn-inspect-clean").disabled = on; $("btn-inspect-json").disabled = on;
-    $("btn-inspect-cancel").hidden = !on;
+    for (const id of ["btn-inspect-run", "btn-inspect-clean", "btn-inspect-json"]) setOff(id, on);
+    toggleCancel("btn-inspect-cancel", on, "btn-inspect-run");
   }
+  const STATUS_ICON = { clean: "check", detected: "alert", uncertain: "question", error: "cross" };
   function statusBadge(status) {
-    const b = el("span", "tag-badge status-" + status, t("status." + status));
-    return b;
+    return withIcon(el("span", "tag-badge status-" + status), STATUS_ICON[status] || "minus", t("status." + status));
   }
   function flagBadges(r) {
     const wrap = el("span", "inspect-flags");
@@ -445,16 +481,19 @@
       const rows = results.filter((r) => r.layer === layer && (r.status !== "not_applicable" || (r.meta && r.meta.visible)));
       if (!rows.length) continue;   // a whole layer that does not apply (image rows on text) is not worth a table
       const sec = el("section", "inspect-layer");
-      sec.appendChild(el("h3", null, t("inspect.layer." + layer)));
-      const table = el("table", "inspect-table");
-      const thead = el("thead"); const hr = el("tr");
+      const title = el("h3", null, t("inspect.layer." + layer)); title.id = "inspect-layer-" + layer; sec.appendChild(title);
+      /* Explicit roles: narrow screens lay the rows out as blocks, and Safari
+       * drops table semantics when display changes. */
+      const role = (e, r) => { e.setAttribute("role", r); return e; };
+      const table = role(el("table", "inspect-table"), "table"); table.setAttribute("aria-labelledby", title.id);
+      const thead = role(el("thead"), "rowgroup"); const hr = role(el("tr"), "row");
       const heads = cmp ? ["detector", "before", "after", "delta", "evidence"] : ["detector", "status", "score", "evidence"];
-      for (const h of heads) hr.appendChild(el("th", null, t("inspect.col." + h)));
+      for (const h of heads) { const th = role(el("th", null, t("inspect.col." + h)), "columnheader"); th.scope = "col"; hr.appendChild(th); }
       thead.appendChild(hr); table.appendChild(thead);
-      const tbody = el("tbody");
+      const tbody = role(el("tbody"), "rowgroup");
       for (const r of rows) {
-        const tr = el("tr", "row-" + r.status);
-        const name = el("td", "inspect-name"); name.appendChild(el("div", null, t("det." + r.detector))); name.appendChild(flagBadges(r)); tr.appendChild(name);
+        const tr = role(el("tr"), "row");
+        const name = role(el("th", "inspect-name"), "rowheader"); name.scope = "row"; name.appendChild(el("div", null, t("det." + r.detector))); name.appendChild(flagBadges(r)); tr.appendChild(name);
         if (cmp) {
           const c = cmp[r.detector]; const a = c && c.after;
           const tdB = el("td"); tdB.appendChild(statusBadge(r.status)); tdB.appendChild(el("div", "inspect-score", fmtScore(r))); tr.appendChild(tdB);
@@ -470,11 +509,16 @@
           tr.appendChild(el("td", "inspect-score", fmtScore(r)));
           tr.appendChild(evidenceCell(r));
         }
+        [...tr.children].slice(1).forEach((td, i) => {
+          role(td, "cell"); td.dataset.label = t("inspect.col." + heads[i + 1]);   // shown by CSS on narrow screens
+          if (!td.textContent || td.textContent === "—") td.classList.add("empty");
+        });
         tbody.appendChild(tr);
       }
       table.appendChild(tbody);
       const wrap = el("div", "inspect-table-wrap"); wrap.appendChild(table); sec.appendChild(wrap);
       box.appendChild(sec);
+      if (wrap.scrollWidth > wrap.clientWidth) { wrap.tabIndex = 0; role(wrap, "region").setAttribute("aria-labelledby", title.id); }   // scrollable by keyboard
     }
     renderOverall();
   }
@@ -503,7 +547,7 @@
   async function runInspect(mode) {
     if (insp.busy) return;
     const input = inspectInput();
-    if (input.kind === "text" && !input.text.trim()) { toast(t("inspectEmpty"), "⚠️"); return; }
+    if (input.kind === "text" && !input.text.trim()) { toast(t("inspectEmpty"), "alert"); return; }
     insp.ctrl = new AbortController();
     setInspectBusy(true);
     $("inspect-status").textContent = t("inspectRunning");
@@ -515,7 +559,7 @@
       const before = await Detectors.runAll(input, ctx, (r) => { insp.results.push(r); paint(); });
       insp.results = before;
       if (mode === "clean") {
-        if (input.kind !== "text") { toast(t("inspectCleanTextOnly"), "⚠️"); }
+        if (input.kind !== "text") { toast(t("inspectCleanTextOnly"), "alert"); }
         else {
           const { cleaned } = await Engine.call("layerAClean", { text: input.text, options: textOptions() });
           insp.cleanedText = cleaned;
@@ -525,7 +569,7 @@
         }
       }
       renderInspect();
-      $("inspect-status").textContent = "";
+      $("inspect-status").textContent = t("inspectDone");
     } catch (e) {
       const reason = String((e && e.message) || e);
       $("inspect-status").textContent = reason === "cancelled" ? t("rewriteCancelled") : t("inspectFailed", { msg: reason });
@@ -554,11 +598,17 @@
   }
 
   function setInspectFile(file) {
-    if (!file) { insp.input = null; $("inspect-file-name").textContent = ""; inspText.disabled = false; return; }
+    $("inspect-status").textContent = "";
+    if (!file) {
+      insp.input = null; $("inspect-file-name").textContent = ""; inspText.readOnly = false;
+      $("btn-inspect-file-clear").hidden = true;
+      return;
+    }
     const ready = (input) => {
       insp.input = input;
       $("inspect-file-name").textContent = t("inspectFileLoaded", { name: file.name, size: fmtBytes(file.size) });
-      inspText.disabled = true;
+      inspText.readOnly = true;
+      $("btn-inspect-file-clear").hidden = false;
       insp.results = null; insp.compare = null; renderInspect();
     };
     /* Audio and video reach the detectors as the File itself. AvMeta's slice
@@ -583,7 +633,7 @@
     if (insp.demoCtrl) return;
     const prompt = $("stat-demo-prompt").value.trim() || $("stat-demo-prompt").placeholder;
     insp.demoCtrl = new AbortController();
-    $("btn-stat-demo").disabled = true; $("btn-stat-demo-cancel").hidden = false;
+    setOff("btn-stat-demo", true); toggleCancel("btn-stat-demo-cancel", true, "btn-stat-demo");
     $("stat-demo-status").textContent = t("statDemoBusy");
     try {
       const res = await WmApi.statGenerate({ prompt, scheme: $("stat-demo-scheme").value, keyProfile: $("stat-demo-key").value, maxNewTokens: Math.max(50, Math.min(1024, parseInt($("stat-demo-tokens").value, 10) || 400)) }, insp.demoCtrl.signal);
@@ -597,7 +647,7 @@
       const reason = String((e && e.message) || e);
       $("stat-demo-status").textContent = reason === "cancelled" ? t("rewriteCancelled") : t("inspectFailed", { msg: reason });
     } finally {
-      insp.demoCtrl = null; $("btn-stat-demo").disabled = false; $("btn-stat-demo-cancel").hidden = true;
+      insp.demoCtrl = null; setOff("btn-stat-demo", false); toggleCancel("btn-stat-demo-cancel", false, "btn-stat-demo");
     }
   }
 
@@ -606,14 +656,17 @@
     $("btn-inspect-from-text").addEventListener("click", () => { setInspectFile(null); inspText.value = inputEl.value; inspText.dispatchEvent(new Event("input")); });
     $("btn-inspect-file").addEventListener("click", () => $("inspect-file-input").click());
     $("inspect-file-input").addEventListener("change", () => { const f = $("inspect-file-input").files[0]; if (f) setInspectFile(f); $("inspect-file-input").value = ""; });
-    inspText.addEventListener("focus", () => { if (insp.input && insp.input.kind === "file") setInspectFile(null); });
+    $("btn-inspect-file-clear").addEventListener("click", () => {
+      setInspectFile(null); insp.results = null; insp.compare = null; renderInspect(); inspText.focus();
+    });
     $("btn-inspect-run").addEventListener("click", () => runInspect("inspect"));
     $("btn-inspect-clean").addEventListener("click", () => runInspect("clean"));
     $("btn-inspect-cancel").addEventListener("click", () => { if (insp.ctrl) insp.ctrl.abort(); });
     $("btn-inspect-json").addEventListener("click", async () => {
-      if (!insp.results) { toast(t("inspectEmptyReport"), "⚠️"); return; }
+      if (insp.busy) return;
+      if (!insp.results) { toast(t("inspectEmptyReport"), "alert"); return; }
       try { await navigator.clipboard.writeText(JSON.stringify(inspectReport(), null, 2)); toast(t("copied")); }
-      catch (_) { toast(t("copyFailed"), "⚠️"); }
+      catch (_) { toast(t("copyFailed"), "alert"); }
     });
     try { const saved = JSON.parse(localStorage.getItem(INSPECT_KEY) || "{}"); if (saved.key === "a" || saved.key === "b") $("inspect-key").value = saved.key; } catch (_) { /* ignore */ }
     $("inspect-key").addEventListener("change", () => { try { localStorage.setItem(INSPECT_KEY, JSON.stringify({ key: $("inspect-key").value })); } catch (_) {} });
@@ -652,8 +705,8 @@
   tabs.forEach((b, i) => {
     b.addEventListener("click", () => selectTab(b));
     b.addEventListener("keydown", (e) => {
-      const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-      if (!d) return; e.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); selectTab(n);
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return; e.preventDefault(); const n = tabs[(to + tabs.length) % tabs.length]; n.focus(); selectTab(n);
     });
   });
 
@@ -661,30 +714,25 @@
   const dropzone = $("dropzone"), fileInput = $("file-input"), results = $("file-results-container");
   let liveUrls = [];
   dropzone.addEventListener("click", () => fileInput.click());
-  dropzone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
   dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
   dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
   dropzone.addEventListener("drop", (e) => { e.preventDefault(); dropzone.classList.remove("dragover"); if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); });
   fileInput.addEventListener("change", () => { if (fileInput.files.length) handleFiles(fileInput.files); fileInput.value = ""; });
 
   function card(file) {
-    const c = el("div", "file-card");
-    const info = el("div", "file-info");
-    const icon = el("div", "file-icon", "⏳");
-    const meta = el("div");
-    meta.appendChild(el("div", "file-name", file.name));
-    const status = el("div", "file-meta", t("fileWorking"));
-    meta.appendChild(status);
-    const findings = el("div", "file-findings");
-    meta.appendChild(findings);
-    info.append(icon, meta); c.appendChild(info);
-    const actions = el("div", "file-actions"); c.appendChild(actions);
-    return { c, icon, status, findings, actions };
+    const c = el("li", "file-card");
+    const state = el("div", "file-state");
+    const status = el("div", "file-meta");
+    const findings = el("ul", "file-findings");
+    const actions = el("div", "file-actions");
+    c.append(state, el("h4", "file-name", file.name), status, findings, actions);
+    withIcon(state, "wait", t("fileWorking"));
+    return { c, state, status, findings, actions };
   }
 
   async function handleFiles(list) {
     liveUrls.forEach((u) => URL.revokeObjectURL(u)); liveUrls = [];
-    results.replaceChildren();
+    results.replaceChildren(); $("results-title").hidden = false;
     const files = [...list];
     for (const f of files) await processFile(f); // sequential keeps memory bounded
     if (files.length > 1) toast(t("filesDone", { n: files.length }));
@@ -706,27 +754,32 @@
       else out = await cleanInBrowser(file, ext);
       const url = URL.createObjectURL(out.blob); liveUrls.push(url);
       const newName = file.name.replace(/(\.[^.]+)?$/, (m) => `_cleaned${m || ""}`);
-      ui.icon.textContent = out.suspicious ? "🧹" : "✅";
+      withIcon(ui.state, out.incomplete ? "alert" : "check", t(out.incomplete ? "fileStateWarn" : "fileStateDone"));
+      if (out.incomplete) ui.c.classList.add("warn");
       ui.status.textContent = t("fileDone", { from: fmtBytes(file.size), to: fmtBytes(out.blob.size), engine: viaServer ? t("viaServer") : t("viaBrowser") });
       ui.findings.replaceChildren();
-      for (const line of out.findings) ui.findings.appendChild(el("div", null, "• " + line));
+      for (const line of out.findings) ui.findings.appendChild(el("li", null, line));
       /* On phones a download lands in Files/Downloads, not the photo gallery. The share
        * sheet offers "Save Image" (iOS) / "Save to gallery" (Android), so when the
        * browser can share this file, that becomes the primary action. */
       const shareFile = new File([out.blob], newName, { type: out.blob.type });
       const canShare = !!(navigator.canShare && navigator.canShare({ files: [shareFile] }));
       if (canShare) {
-        const s = el("button", "btn btn-primary", "📲 " + t("btnShareSave")); s.type = "button";
+        const s = withIcon(el("button", "btn btn-primary"), "share", t("btnShareSave")); s.type = "button";
+        s.setAttribute("aria-label", `${t("btnShareSave")}: ${newName}`);   // several files, several identical buttons
         s.addEventListener("click", async () => {
           try { await navigator.share({ files: [shareFile] }); }
-          catch (err) { if (err && err.name !== "AbortError") toast(t("shareFailed"), "⚠️"); }
+          catch (err) { if (err && err.name !== "AbortError") toast(t("shareFailed"), "alert"); }
         });
         ui.actions.appendChild(s);
       }
-      const a = el("a", canShare ? "btn btn-secondary" : "btn btn-primary", "💾 " + t("download")); a.href = url; a.download = newName; ui.actions.appendChild(a);
+      const a = withIcon(el("a", canShare ? "btn btn-secondary" : "btn btn-primary"), "save", t("download")); a.href = url; a.download = newName;
+      a.setAttribute("aria-label", `${t("download")}: ${newName}`); ui.actions.appendChild(a);
+      announce(t("fileAnnounceDone", { name: file.name }));
     } catch (e) {
-      ui.c.classList.add("error"); ui.icon.textContent = "⚠️"; ui.status.classList.add("error");
+      ui.c.classList.add("error"); withIcon(ui.state, "cross", t("fileStateError"));
       ui.status.textContent = e instanceof WmApi.ApiError ? t("errServer", { error: e.message }) : e.message;
+      announce(`${file.name}: ${t("fileStateError")}. ${ui.status.textContent}`);
     }
   }
 
@@ -740,7 +793,7 @@
       const findings = [];
       if (before.has_c2pa) findings.push(t("c2paFound")); else if (before.has_ai_metadata) findings.push(t("aiMetaFound"));
       findings.push(...before.findings, ...r.actions);
-      return { blob: new Blob([r.buffer], { type: mime }), findings, suspicious: before.has_ai_metadata };
+      return { blob: new Blob([r.buffer], { type: mime }), findings };
     }
     if (AV_EXT.has(ext)) {
       const before = await Engine.call("inspectAvFile", { file });
@@ -758,7 +811,7 @@
       return {
         blob: r.blob,
         findings,
-        suspicious: before.has_ai_metadata || before.has_c2pa || r.inspectionIncomplete,
+        incomplete: r.inspectionIncomplete,
       };
     }
     if (CONTAINER_KIND[ext]) {
@@ -781,7 +834,6 @@
       return {
         blob: new Blob([r.buffer], { type: CONTAINER_MIME[kind] }),
         findings,
-        suspicious: before.hasAi || before.hasC2pa || r.stats.removed_count > 0,
       };
     }
     if (PLAIN_TEXT_EXT.has(ext)) {
@@ -790,7 +842,7 @@
       for (const [label, n] of Object.entries(stats.removed)) findings.push(t("removedTag", { n, label }));
       for (const [label, n] of Object.entries(stats.replaced)) findings.push(label === "NFKC_normalize" ? t("nfkcTag", { n }) : t("replacedTag", { n, label }));
       if (!findings.length) findings.push(t("cleanText"));
-      return { blob: new Blob([cleaned], { type: file.type || "text/plain;charset=utf-8" }), findings, suspicious: stats.removed_count > 0 };
+      return { blob: new Blob([cleaned], { type: file.type || "text/plain;charset=utf-8" }), findings };
     }
     if (SERVER_ONLY_EXT.has(ext)) throw new Error(t("errNeedServer"));
     throw new Error(t("errUnsupported"));
@@ -812,14 +864,16 @@
     if (Array.isArray(r.actions)) findings.push(...r.actions.map(String));
     if (r.stats) { for (const [label, n] of Object.entries(r.stats.removed || {})) findings.push(t("removedTag", { n, label })); for (const [label, n] of Object.entries(r.stats.replaced || {})) findings.push(t("replacedTag", { n, label })); }
     if (!findings.length) findings.push(t("cleanText"));
-    return { blob: new Blob([data], { type: file.type || "application/octet-stream" }), findings, suspicious: !!insp.suspicious };
+    return { blob: new Blob([data], { type: file.type || "application/octet-stream" }), findings };
   }
 
   // ---------------------------------------------------------------- theme & language
   function applyTheme(mode) {
     document.body.setAttribute("data-theme", mode);
-    $("btn-theme").textContent = mode === "dark" ? "🌙" : "☀️";
-    $("btn-theme").setAttribute("aria-pressed", String(mode === "dark"));
+    /* The button says what pressing it does. data-i18n keeps it right on a language change. */
+    const key = mode === "dark" ? "btnThemeToLight" : "btnThemeToDark";
+    $("theme-icon").setAttribute("href", mode === "dark" ? "#i-sun" : "#i-moon");
+    $("theme-label").setAttribute("data-i18n", key); $("theme-label").textContent = t(key);
   }
   const THEME_KEY = "unmark-web.theme";
   const THEME_KEY_LEGACY = "watermarks-remover-web.theme";  // key used before the rename
@@ -841,7 +895,7 @@
     const sel = $("sel-lang");
     for (const l of I18n.LANGS) {                       // options come from the dictionary list
       const opt = document.createElement("option");
-      opt.value = l.code; opt.textContent = l.name;
+      opt.value = l.code; opt.textContent = l.name; opt.lang = l.code;
       sel.appendChild(opt);
     }
     sel.value = I18n.lang;
