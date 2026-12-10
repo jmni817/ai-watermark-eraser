@@ -26,7 +26,7 @@ allowed. --llm-extra (UNMARK_LLM_EXTRA, a JSON object) is merged into every
 /llm/v1/chat/completions body server-side; --llm-timeout (UNMARK_LLM_TIMEOUT).
 
 Stdlib only. Static files are served from this directory
-with an allow-list (index.html, favicon.svg, css/, js/) — no directory listing,
+with an allow-list (index.html, favicon.svg, css/, js/, fonts/) — no directory listing,
 no path traversal.
 """
 from __future__ import annotations
@@ -49,10 +49,11 @@ from urllib.parse import urlparse
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("image/svg+xml", ".svg")
+mimetypes.add_type("font/woff2", ".woff2")
 
 ROOT = Path(__file__).resolve().parent
 ALLOWED = {"/": ROOT / "index.html", "/index.html": ROOT / "index.html", "/favicon.svg": ROOT / "favicon.svg"}
-for sub in ("css", "js"):
+for sub in ("css", "js", "fonts"):
     for f in (ROOT / sub).glob("*"):
         if f.is_file():
             ALLOWED[f"/{sub}/{f.name}"] = f
